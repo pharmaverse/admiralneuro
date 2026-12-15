@@ -136,6 +136,7 @@ If a matching combination of tracer, pipeline, and reference region is not speci
 }
 \seealso{
 Other com_bds_findings:
+\code{\link[=compute_cdrgs]{compute_cdrgs()}},
 \code{\link[=compute_upsit_percentile]{compute_upsit_percentile()}}
 }
 \concept{com_bds_findings}
