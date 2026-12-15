@@ -1,5 +1,17 @@
 # admiralneuro (development version)
 
+## New features
+
+- Added `compute_cdrgs()` to derive the Clinical Dementia Rating Global Score from the six box scores. (#148)
+
+## Template programs
+
+- Added ADCDR template script `ad_adcdr.R` which creates a Clinical Dementia Rating Analysis Dataset. (#148)
+
+## Documentation
+
+- Added Vignette "Creating ADCDR". (#148)
+
 # admiralneuro 0.3.1
 - Fixed release typo in the Changelog (NEWS.md).
 

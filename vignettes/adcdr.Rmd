@@ -1,0 +1,249 @@
+---
+title: "Creating ADCDR"
+output: 
+  rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Creating ADCDR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+
+library(admiraldev)
+```
+
+# Introduction
+
+This article describes the creation of a Clinical Dementia Rating (CDR) ADaM, `ADCDR`.
+
+The CDR rates six domains, or "boxes": Memory, Orientation, Judgment and Problem Solving, Community Affairs, Home and Hobbies, and Personal Care. Each box is rated 0 (None), 0.5 (Questionable), 1 (Mild), 2 (Moderate) or 3 (Severe); Personal Care has no 0.5 rating. Two summary scores are commonly analyzed: the CDR Sum of Boxes and the CDR Global Score.
+
+We advise you first consult the `{admiral}` [Creating a BDS Finding ADaM vignette](https://pharmaverse.github.io/admiral/cran-release/articles/bds_finding.html). The programming workflow around creating the general set-up of a BDS ADaM dataset using `{admiral}` functions is the same. In this vignette, we focus on the CDR-specific steps to avoid repeating information and maintaining the same content in two places. As such, the code in this vignette is not completely executable; we recommend consulting the `ADCDR` template script to view the full workflow.
+
+**Note**: *All examples assume CDISC SDTM and/or ADaM format as input unless otherwise specified.*
+
+## Required Packages
+
+The examples of this vignette require the following packages.
+
+```{r, warning=FALSE, message=FALSE}
+library(admiral)
+library(admiralneuro)
+library(pharmaversesdtm)
+library(dplyr)
+library(lubridate)
+library(stringr)
+```
+
+# Programming Workflow
+
+-   [Read in Data](#readdata)
+-   [Initial CDR Analysis Dataset Set-up](#adcdr_setup)
+-   [Assign `PARAMCD`, `PARAM`, and `PARAMN`](#paramcd)
+-   [Map `AVAL` and `AVALC` variables](#aval)
+-   [Derive or map the summary scores](#summary)
+    -   [CDR Sum of Boxes](#cdrsb)
+    -   [CDR Global Score](#cdrgs)
+-   [Remaining CDR Analysis Dataset Set-up](#dataset_end)
+
+## Read in Data {#readdata}
+
+To start, all data frames needed for the creation of `ADCDR` should be loaded into the global environment. Reading data will usually be a company specific process, however, for the purpose of this vignette, we will use example data from `{pharmaversesdtm}` and `{admiralneuro}`. We will utilize `RS` and `ADSL` for the basis of `ADCDR`.
+
+Under CDISC Controlled Terminology, the CDR is a Clinical Classification, so its results are stored in the `RS` domain with `RSCAT = "CDR"`.
+
+```{r, message=FALSE, warning=FALSE}
+rs <- pharmaversesdtm::rs_neuro %>%
+  convert_blanks_to_na()
+
+adsl <- admiralneuro::adsl_neuro %>%
+  convert_blanks_to_na()
+```
+
+## Initial CDR Analysis Dataset Set-up {#adcdr_setup}
+
+The following steps keep the six CDR box scores and merge `ADSL` variables with the source data. Records where the whole CDR was not done (`RSTESTCD = "RSALL"`) carry no result and are not mapped to a parameter. Common analysis variables such as Analysis Date (`ADT`) and Relative Analysis Day (`ADY`) are also derived. To get a detailed guidance on all the steps, refer the `{admiral}` [Creating a BDS Finding ADaM vignette](https://pharmaverse.github.io/admiral/cran-release/articles/bds_finding.html).
+
+```{r, message=FALSE, warning=FALSE}
+adsl_vars <- exprs(TRTSDT, TRTEDT, TRT01A, TRT01P)
+
+box_codes <- c("CDR0101", "CDR0102", "CDR0103", "CDR0104", "CDR0105", "CDR0106")
+
+adcdr <- rs %>%
+  filter(RSCAT == "CDR", RSTESTCD %in% box_codes) %>%
+  derive_vars_merged(
+    dataset_add = adsl,
+    new_vars = adsl_vars,
+    by_vars = exprs(STUDYID, USUBJID)
+  ) %>%
+  derive_vars_dt(
+    new_vars_prefix = "A",
+    dtc = RSDTC
+  ) %>%
+  derive_vars_dy(reference_date = TRTSDT, source_vars = exprs(ADT))
+```
+
+### Create `PARAMCD`, `PARAM`, and `PARAMN` variables {#paramcd}
+
+The next step is to assign parameter level variables such as `PARAMCD`, `PARAM`, and `PARAMN`. A lookup is created based on the SDTM `RSTESTCD` values. `PARAMCD` uses recognizable CDR-based codes, and `PARAM` gives the full test name.
+
+```{r, echo=TRUE, message=FALSE}
+param_lookup <- tibble::tribble(
+  ~RSTESTCD, ~PARAMCD, ~PARAM, ~PARAMN,
+  "CDR0101", "CDRMEM", "Clinical Dementia Rating - Memory", 1,
+  "CDR0102", "CDRORI", "Clinical Dementia Rating - Orientation", 2,
+  "CDR0103", "CDRJPS", "Clinical Dementia Rating - Judgment and Problem Solving", 3,
+  "CDR0104", "CDRCA", "Clinical Dementia Rating - Community Affairs", 4,
+  "CDR0105", "CDRHH", "Clinical Dementia Rating - Home and Hobbies", 5,
+  "CDR0106", "CDRPC", "Clinical Dementia Rating - Personal Care", 6
+)
+```
+
+This lookup may now be joined to the data:
+
+```{r, eval=TRUE, include=TRUE, message=FALSE}
+adcdr <- adcdr %>%
+  derive_vars_merged_lookup(
+    dataset_add = param_lookup,
+    new_vars = exprs(PARAMCD, PARAM, PARAMN),
+    by_vars = exprs(RSTESTCD)
+  )
+```
+
+```{r, eval=TRUE, echo=FALSE}
+adcdr_param <- distinct(adcdr, RSTESTCD, RSTEST, PARAMCD, PARAM, PARAMN)
+dataset_vignette(adcdr_param, display_vars = exprs(RSTESTCD, RSTEST, PARAMCD, PARAM, PARAMN))
+```
+
+### Map `AVAL` and `AVALC` variables {#aval}
+
+In `RS`, `RSORRES` holds the response as worded on the instrument (e.g. `"Moderate"`), while `RSSTRESC` and `RSSTRESN` hold the score (e.g. `"2"` and `2`).
+
+`AVAL` is mapped from `RSSTRESN`. `AVALC` is populated only where it carries a meaningful categorical interpretation, and is not a character copy of `AVAL`. For the box scores, `AVALC` holds the category text from `RSORRES`. It is one-to-one with `AVAL` within each `PARAMCD`, as required by the ADaM Implementation Guide, and supports categorical analyses such as shift tables (`BASEC` to `AVALC`).
+
+```{r, message=FALSE, warning=FALSE}
+adcdr <- adcdr %>%
+  mutate(
+    AVAL = RSSTRESN,
+    AVALC = RSORRES
+  )
+```
+
+```{r, eval=TRUE, echo=FALSE}
+dataset_vignette(
+  adcdr %>% filter(USUBJID == "01-701-1153"),
+  display_vars = exprs(USUBJID, PARAMCD, VISIT, ADT, ADY, RSORRES, RSSTRESN, AVAL, AVALC)
+)
+```
+
+## Derive or map the summary scores {#summary}
+
+The CDR Sum of Boxes and the CDR Global Score are either collected or derived, depending on the CRF:
+
+| Situation | What to do |
+|---|---|
+| Collected on the CRF or supplied by a vendor (`RSTESTCD = "CDR0107"` and `"CDR0108"`) | Map them like the box scores: add them to `param_lookup` and do not derive them. |
+| Not collected (as in the example data) | Derive them from the box scores, as shown below. |
+| Collected for some visits only | Derive the missing visits and populate `DTYPE` on the derived records, so they can be told apart from collected ones. |
+
+When a whole parameter is derived from other parameters, as below, `DTYPE` is not needed. In ADaM, `DTYPE` identifies records derived from other records within the same parameter; derived parameters are described in the dataset metadata instead.
+
+### CDR Sum of Boxes {#cdrsb}
+
+The Sum of Boxes (`CDRSB`) is the sum of the six box scores and ranges from 0 to 18. It is set to missing if any box score is missing. `admiral::derive_summary_records()` adds one record per subject and visit.
+
+`CDRSB` has no categorical interpretation, so `AVALC` is left missing.
+
+```{r, message=FALSE, warning=FALSE}
+keep_vars <- c(adsl_vars, exprs(VISIT, VISITNUM, ADT, ADY))
+
+adcdr <- adcdr %>%
+  derive_summary_records(
+    dataset_add = adcdr,
+    by_vars = c(exprs(STUDYID, USUBJID), keep_vars),
+    filter_add = PARAMCD %in% c("CDRMEM", "CDRORI", "CDRJPS", "CDRCA", "CDRHH", "CDRPC"),
+    set_values_to = exprs(
+      AVAL = if (n() == 6) sum(AVAL) else NA_real_,
+      PARAMCD = "CDRSB",
+      PARAM = "Clinical Dementia Rating - Sum of Boxes",
+      PARAMN = 7
+    )
+  )
+```
+
+### CDR Global Score {#cdrgs}
+
+The Global Score (`CDRGS`) stages overall impairment. It is not a simple sum: it follows the Washington University scoring rules (Morris, 1993), with Memory as the primary category and the other five boxes as secondary categories. For example, if three or more secondary boxes equal the Memory score, the Global Score equals the Memory score. The full rules are listed in `?compute_cdrgs`.
+
+`compute_cdrgs()` applies these rules. With `admiral::derive_param_computed()`, each box score is passed as `AVAL.<PARAMCD>`, and a record is derived only when all six box scores are present at the visit.
+
+```{r, message=FALSE, warning=FALSE}
+adcdr <- adcdr %>%
+  derive_param_computed(
+    by_vars = c(exprs(STUDYID, USUBJID), keep_vars),
+    parameters = c("CDRMEM", "CDRORI", "CDRJPS", "CDRCA", "CDRHH", "CDRPC"),
+    set_values_to = exprs(
+      AVAL = compute_cdrgs(
+        memory = AVAL.CDRMEM,
+        orientation = AVAL.CDRORI,
+        judgment = AVAL.CDRJPS,
+        community = AVAL.CDRCA,
+        home = AVAL.CDRHH,
+        personal_care = AVAL.CDRPC
+      ),
+      PARAMCD = "CDRGS",
+      PARAM = "Clinical Dementia Rating - Global Score",
+      PARAMN = 8
+    )
+  )
+```
+
+The Global Score has standard severity categories, published in the Knight Alzheimer Disease Research Center (ADRC) CDR Scoring Table, so they are mapped to `AVALC`:
+
+```{r, message=FALSE, warning=FALSE}
+cdrgs_lookup <- tibble::tribble(
+  ~AVAL, ~AVALC_GS,
+  0, "Normal",
+  0.5, "Very Mild Dementia",
+  1, "Mild Dementia",
+  2, "Moderate Dementia",
+  3, "Severe Dementia"
+)
+
+adcdr <- adcdr %>%
+  left_join(cdrgs_lookup, by = "AVAL") %>%
+  mutate(AVALC = if_else(PARAMCD == "CDRGS", AVALC_GS, AVALC)) %>%
+  select(-AVALC_GS)
+```
+
+This is how the box scores and derived parameters look for one subject:
+
+```{r, eval=TRUE, echo=FALSE}
+dataset_vignette(
+  adcdr %>%
+    filter(USUBJID == "01-701-1153") %>%
+    arrange(PARAMN, ADT),
+  display_vars = exprs(USUBJID, PARAMCD, PARAM, VISIT, ADY, AVAL, AVALC)
+)
+```
+
+## Remaining CDR Analysis Dataset Set-up {#dataset_end}
+
+The `{admiral}` [Creating a BDS Finding ADaM vignette](https://pharmaverse.github.io/admiral/cran-release/articles/bds_finding.html) covers all the steps that are not shown here, such as analysis visits, baseline flags, `BASE`, `BASEC`, `CHG` and analysis flags. As `AVALC` is populated for the box scores and the Global Score, `BASEC` is derived from `AVALC` and holds the baseline category.
+
+# Example Scripts
+
+| ADaM   | Sourcing Command                                              |
+|--------|---------------------------------------------------------------|
+| `ADCDR` | `admiral::use_ad_template("ADCDR", package = "admiralneuro")` |
+
+## References
+
+Knight Alzheimer Disease Research Center. CDR Scoring Table. Washington University in St. Louis. <https://knightadrc.wustl.edu/professionals-clinicians/cdr-dementia-staging-instrument/cdr-scoring-table/>
+
+Morris, J. C. (1993). The Clinical Dementia Rating (CDR): current version and scoring rules. *Neurology, 43*(11), 2412–2414.
