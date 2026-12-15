@@ -68,6 +68,7 @@ Pennsylvania Smell Identification Test in Adults 50 Years of Age and Older.
 }
 \seealso{
 Other com_bds_findings:
+\code{\link[=compute_cdrgs]{compute_cdrgs()}},
 \code{\link[=compute_centiloid]{compute_centiloid()}}
 }
 \concept{com_bds_findings}
