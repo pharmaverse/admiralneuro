@@ -65,7 +65,7 @@ Suggests:
     knitr,
     metatools,
     methods,
-    pharmaversesdtm (>= 1.5.0),
+    pharmaversesdtm (>= 1.6.0),
     reactable,
     readxl,
     rmarkdown,
