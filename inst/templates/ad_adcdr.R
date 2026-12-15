@@ -63,38 +63,38 @@ adsl_vars <- exprs(TRTSDT, TRTEDT, TRT01A, TRT01P)
 
 adcdr <- rs %>%
   ## Keep CDR box score records ----
-# Records not done for the whole instrument (RSTESTCD = "RSALL") carry no result
-# and are not mapped to a parameter.
-filter(RSCAT == "CDR", RSTESTCD %in% param_lookup$RSTESTCD) %>%
+  # Records not done for the whole instrument (RSTESTCD = "RSALL") carry no result
+  # and are not mapped to a parameter.
+  filter(RSCAT == "CDR", RSTESTCD %in% param_lookup$RSTESTCD) %>%
   ## Join ADSL with RS (need TRTSDT for ADY derivation) ----
-derive_vars_merged(
-  dataset_add = adsl,
-  new_vars = adsl_vars,
-  by_vars = get_admiral_option("subject_keys")
-) %>%
+  derive_vars_merged(
+    dataset_add = adsl,
+    new_vars = adsl_vars,
+    by_vars = get_admiral_option("subject_keys")
+  ) %>%
   ## Calculate ADT, ADY ----
-derive_vars_dt(
-  new_vars_prefix = "A",
-  dtc = RSDTC
-) %>%
+  derive_vars_dt(
+    new_vars_prefix = "A",
+    dtc = RSDTC
+  ) %>%
   derive_vars_dy(reference_date = TRTSDT, source_vars = exprs(ADT))
 
 adcdr <- adcdr %>%
   ## Add PARAMCD, PARAM and PARAMN ----
-derive_vars_merged_lookup(
-  dataset_add = param_lookup,
-  new_vars = exprs(PARAMCD, PARAM, PARAMN),
-  by_vars = exprs(RSTESTCD)
-) %>%
+  derive_vars_merged_lookup(
+    dataset_add = param_lookup,
+    new_vars = exprs(PARAMCD, PARAM, PARAMN),
+    by_vars = exprs(RSTESTCD)
+  ) %>%
   ## Calculate AVAL and AVALC ----
-# AVAL holds the box score from RSSTRESN. AVALC holds the CDR category text
-# (e.g. "Moderate") from RSORRES, following admiralophtha's ADVFQ template:
-# RSSTRESC holds the score and would duplicate AVAL. AVALC is one-to-one with
-# AVAL within PARAMCD, per ADaMIG, and supports shift tables (BASEC to AVALC).
-mutate(
-  AVAL = RSSTRESN,
-  AVALC = RSORRES
-)
+  # AVAL holds the box score from RSSTRESN. AVALC holds the CDR category text
+  # (e.g. "Moderate") from RSORRES, following admiralophtha's ADVFQ template:
+  # RSSTRESC holds the score and would duplicate AVAL. AVALC is one-to-one with
+  # AVAL within PARAMCD, per ADaMIG, and supports shift tables (BASEC to AVALC).
+  mutate(
+    AVAL = RSSTRESN,
+    AVALC = RSORRES
+  )
 
 ## CDR-specific derivations ----
 # CDR Sum of Boxes and Global CDR may be supplied on the CRF or by a vendor
@@ -207,16 +207,16 @@ adcdr <- adcdr %>%
     filter = !is.na(AVISITN) & (ONTRTFL == "Y" | ABLFL == "Y")
   ) %>%
   ### ANL02FL: Flag last result within a PARAMCD (baseline and on-treatment) ----
-restrict_derivation(
-  derivation = derive_var_extreme_flag,
-  args = params(
-    new_var = ANL02FL,
-    by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, ABLFL)),
-    order = exprs(ADT),
-    mode = "last"
-  ),
-  filter = !is.na(AVISITN) & (ONTRTFL == "Y" | ABLFL == "Y")
-)
+  restrict_derivation(
+    derivation = derive_var_extreme_flag,
+    args = params(
+      new_var = ANL02FL,
+      by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, ABLFL)),
+      order = exprs(ADT),
+      mode = "last"
+    ),
+    filter = !is.na(AVISITN) & (ONTRTFL == "Y" | ABLFL == "Y")
+  )
 
 ## Derive baseline information ----
 
@@ -228,23 +228,23 @@ adcdr <- adcdr %>%
     new_var = BASE
   ) %>%
   ### Calculate BASEC ----
-derive_var_base(
-  by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, BASETYPE)),
-  source_var = AVALC,
-  new_var = BASEC
-) %>%
+  derive_var_base(
+    by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, BASETYPE)),
+    source_var = AVALC,
+    new_var = BASEC
+  ) %>%
   ### Calculate CHG for post-baseline records ----
-# The decision on how to populate pre-baseline and baseline values of CHG is left as a user choice
-restrict_derivation(
-  derivation = derive_var_chg,
-  filter = AVISITN > 0
-) %>%
+  # The decision on how to populate pre-baseline and baseline values of CHG is left as a user choice
+  restrict_derivation(
+    derivation = derive_var_chg,
+    filter = AVISITN > 0
+  ) %>%
   ### Calculate PCHG for post-baseline records ----
-# How to populate pre-baseline and baseline values of PCHG is left to producer choice
-restrict_derivation(
-  derivation = derive_var_pchg,
-  filter = AVISITN > 0
-)
+  # How to populate pre-baseline and baseline values of PCHG is left to producer choice
+  restrict_derivation(
+    derivation = derive_var_pchg,
+    filter = AVISITN > 0
+  )
 
 ## Assign ASEQ ----
 adcdr <- adcdr %>%
