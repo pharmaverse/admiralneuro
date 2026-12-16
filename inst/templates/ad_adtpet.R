@@ -63,43 +63,43 @@ adsl_vars <- exprs(TRTSDT, TRTEDT, TRT01A, TRT01P)
 
 adtpet <- nv %>%
   ## Join ADSL with NV (need TRTSDT for ADY derivation) ----
-derive_vars_merged(
-  dataset_add = adsl,
-  new_vars = adsl_vars,
-  by_vars = get_admiral_option("subject_keys")
-) %>%
+  derive_vars_merged(
+    dataset_add = adsl,
+    new_vars = adsl_vars,
+    by_vars = get_admiral_option("subject_keys")
+  ) %>%
   ## Join ADTPET with AG for tracer information ----
-# Users can add more variables in the `new_vars` argument as needed.
-derive_vars_merged(
-  dataset_add = ag,
-  new_vars = exprs(AGTRT, AGCAT),
-  by_vars = c(get_admiral_option("subject_keys"), exprs(VISIT, NVLNKID = AGLNKID))
-) %>%
+  # Users can add more variables in the `new_vars` argument as needed.
+  derive_vars_merged(
+    dataset_add = ag,
+    new_vars = exprs(AGTRT, AGCAT),
+    by_vars = c(get_admiral_option("subject_keys"), exprs(VISIT, NVLNKID = AGLNKID))
+  ) %>%
   filter(AGCAT == "TAU TRACER") %>% # Filter nv dataset for tau records only
   ## Calculate ADT, ADY ----
-derive_vars_dt(
-  new_vars_prefix = "A",
-  dtc = NVDTC
-) %>%
+  derive_vars_dt(
+    new_vars_prefix = "A",
+    dtc = NVDTC
+  ) %>%
   derive_vars_dy(reference_date = TRTSDT, source_vars = exprs(ADT))
 
 adtpet <- adtpet %>%
   ## Add PARAMCD and PARAM ----
-derive_vars_merged_lookup(
-  dataset_add = param_lookup,
-  new_vars = exprs(PARAMCD, PARAM),
-  by_vars = exprs(NVTESTCD, NVCAT, NVLOC, REFREG, NVMETHOD)
-) %>%
+  derive_vars_merged_lookup(
+    dataset_add = param_lookup,
+    new_vars = exprs(PARAMCD, PARAM),
+    by_vars = exprs(NVTESTCD, NVCAT, NVLOC, REFREG, NVMETHOD)
+  ) %>%
   ## Calculate AVAL and AVALC ----
-# AVALC should only be mapped if it contains non-redundant information.
-mutate(
-  AVAL = NVSTRESN,
-  AVALC = if_else(
-    is.na(NVSTRESN) | as.character(NVSTRESN) != NVSTRESC,
-    NVSTRESC,
-    NA
+  # AVALC should only be mapped if it contains non-redundant information.
+  mutate(
+    AVAL = NVSTRESN,
+    AVALC = if_else(
+      is.na(NVSTRESN) | as.character(NVSTRESN) != NVSTRESC,
+      NVSTRESC,
+      NA
+    )
   )
-)
 
 ## Get visit info ----
 # See also the "Visit and Period Variables" vignette
@@ -158,16 +158,16 @@ adtpet <- adtpet %>%
     filter = !is.na(AVISITN) & (ONTRTFL == "Y" | ABLFL == "Y")
   ) %>%
   ### ANL02FL: Flag last result within a PARAMCD for baseline & on-treatment post-baseline records ----
-restrict_derivation(
-  derivation = derive_var_extreme_flag,
-  args = params(
-    new_var = ANL02FL,
-    by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, ABLFL)),
-    order = exprs(ADT),
-    mode = "last"
-  ),
-  filter = !is.na(AVISITN) & (ONTRTFL == "Y" | ABLFL == "Y")
-)
+  restrict_derivation(
+    derivation = derive_var_extreme_flag,
+    args = params(
+      new_var = ANL02FL,
+      by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, ABLFL)),
+      order = exprs(ADT),
+      mode = "last"
+    ),
+    filter = !is.na(AVISITN) & (ONTRTFL == "Y" | ABLFL == "Y")
+  )
 
 ## Derive baseline information ----
 
@@ -179,23 +179,23 @@ adtpet <- adtpet %>%
     new_var = BASE
   ) %>%
   ### Calculate BASEC ----
-derive_var_base(
-  by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, BASETYPE)),
-  source_var = AVALC,
-  new_var = BASEC
-) %>%
+  derive_var_base(
+    by_vars = c(get_admiral_option("subject_keys"), exprs(PARAMCD, BASETYPE)),
+    source_var = AVALC,
+    new_var = BASEC
+  ) %>%
   ### Calculate CHG for post-baseline records ----
-# The decision on how to populate pre-baseline and baseline values of CHG is left as a user choice
-restrict_derivation(
-  derivation = derive_var_chg,
-  filter = AVISITN > 0
-) %>%
+  # The decision on how to populate pre-baseline and baseline values of CHG is left as a user choice
+  restrict_derivation(
+    derivation = derive_var_chg,
+    filter = AVISITN > 0
+  ) %>%
   ### Calculate PCHG for post-baseline records ----
-# The decision on how to populate pre-baseline and baseline values of PCHG is left to producer choice
-restrict_derivation(
-  derivation = derive_var_pchg,
-  filter = AVISITN > 0
-)
+  # The decision on how to populate pre-baseline and baseline values of PCHG is left to producer choice
+  restrict_derivation(
+    derivation = derive_var_pchg,
+    filter = AVISITN > 0
+  )
 
 ## Assign ASEQ ----
 adtpet <- adtpet %>%
