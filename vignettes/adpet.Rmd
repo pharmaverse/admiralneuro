@@ -51,6 +51,7 @@ library(metatools)
 -   [`ADAPET` (Amyloid PET Scan Analysis Dataset)](#adapet)
     -   [Convert amyloid SUVR to Centiloid](#centiloid)
     -   [Derive Criterion Flag Variables for Amyloid Categories](#criterionfl)
+-   [Checking the datasets against ADSL](#adsl)
 -   [Remaining PET Scan Analysis Dataset Set-up](#dataset_end)
 
 ## Read in Data {#readdata}
@@ -321,6 +322,28 @@ This is how the criterion flags will look like:
 ```{r, eval=TRUE, echo=FALSE}
 adapet_flags <- distinct(adapet %>% filter(NVTESTCD == "SUVR" | !is.na(AVALU)), USUBJID, PARAMCD, PARAM, AVAL, AVALU, ADT, ADY, VISIT, CRIT1, CRIT1FL)
 dataset_vignette(adapet_flags %>% arrange(USUBJID, ADT), display_vars = exprs(USUBJID, PARAMCD, PARAM, AVAL, AVALU, ADT, ADY, VISIT, CRIT1, CRIT1FL))
+```
+
+## Checking the datasets against ADSL {#adsl}
+
+This is a good point to check the datasets against ADSL. Tagging each dataset with its name and key variables using `admiral_df()` lets `summary()` also check that there is one record per key, and passing `adsl` shows how many subjects of the safety population have PET scan data, and whether any subject is missing from ADSL.
+
+```{r eval=TRUE}
+adtpet <- admiral_df(
+  adtpet,
+  dataset_name = "ADTPET",
+  dataset_keys = exprs(STUDYID, USUBJID, PARAMCD, ADT, VISITNUM)
+)
+
+summary(adtpet, adsl = adsl)
+
+adapet <- admiral_df(
+  adapet,
+  dataset_name = "ADAPET",
+  dataset_keys = exprs(STUDYID, USUBJID, PARAMCD, ADT, VISITNUM)
+)
+
+summary(adapet, adsl = adsl)
 ```
 
 ## Remaining PET Scan Analysis Dataset Set-up {#dataset_end}

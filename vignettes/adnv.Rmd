@@ -47,6 +47,7 @@ library(stringr)
 -   [Map `AVAL` and `AVALC` variables](#aval)
 -   [Convert UPSIT Score to Percentile](#percentile)
 -   [Derive Criterion Flag Variables for UPSIT Percentile](#criterionfl)
+-   [Checking the dataset against ADSL](#adsl_adnv)
 -   [Remaining Analysis Dataset Set-up](#dataset_end)
 
 ## Read in Data {#readdata}
@@ -217,6 +218,20 @@ This is how the criterion flags will look like:
 ```{r, eval=TRUE, echo=FALSE}
 adnv_flags <- distinct(adnv, USUBJID, PARAMCD, PARAM, AVAL, ADT, ADY, VISIT, CRIT1, CRIT1FL)
 dataset_vignette(adnv_flags %>% arrange(USUBJID, ADT), display_vars = exprs(USUBJID, PARAMCD, PARAM, AVAL, ADT, ADY, VISIT, CRIT1, CRIT1FL))
+```
+
+## Checking the dataset against ADSL {#adsl_adnv}
+
+This is a good point to check the dataset against ADSL. Tagging it with its name and key variables using `admiral_df()` lets `summary()` also check that there is one record per key, and passing `adsl` shows how many subjects of the safety population have nervous system findings data, and whether any subject is missing from ADSL.
+
+```{r eval=TRUE}
+adnv <- admiral_df(
+  adnv,
+  dataset_name = "ADNV",
+  dataset_keys = exprs(STUDYID, USUBJID, PARAMCD, ADT, VISITNUM)
+)
+
+summary(adnv, adsl = adsl)
 ```
 
 ## Remaining Analysis Dataset Set-up {#dataset_end}
