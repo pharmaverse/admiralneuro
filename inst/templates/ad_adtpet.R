@@ -207,6 +207,20 @@ adtpet <- adtpet %>%
   )
 
 
+# Check the dataset ----
+# Store the dataset name and key variables, then summarize the dataset. The
+# summary checks that there is one record per key and reports the content of
+# the dataset, comparing its subjects with ADSL
+adtpet <- admiral_df(
+  adtpet,
+  dataset_name = "ADTPET",
+  dataset_keys = exprs(
+    STUDYID, USUBJID, BASETYPE, PARAMCD, ADT, AVISITN, VISITNUM
+  )
+)
+
+summary(adtpet, adsl = adsl)
+
 # Final Steps, Select final variables and Add labels ----
 # This process will be based on your metadata, no example given for this reason
 # ...

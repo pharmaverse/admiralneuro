@@ -45,6 +45,7 @@ library(stringr)
 -   [Define Lookup Tables](#lookups)
 -   [Derive Core ADLB Variables](#derive_core)
 -   [Derive Log Transformation of Biomarkers](#neuro_params)
+-   [Checking the dataset against ADSL](#adsl_adlb)
 -   [Remaining ADLB Set-up](#adlb_end)
 -   [Example Script](#example)
 
@@ -183,6 +184,20 @@ dataset_vignette(
     arrange(USUBJID, ADY, PARAMN),
   display_vars = exprs(!!!get_admiral_option("subject_keys"), PARAMCD, PARAM, AVAL, ADY, AVISIT, AVISITN)
 )
+```
+
+## Checking the dataset against ADSL {#adsl_adlb}
+
+This is a good point to check the dataset against ADSL. Tagging it with its name and key variables using `admiral_df()` lets `summary()` also check that there is one record per key, and passing `adsl` shows how many subjects of the safety population have laboratory data, and whether any subject is missing from ADSL.
+
+```{r eval=TRUE}
+adlb <- admiral_df(
+  adlb,
+  dataset_name = "ADLB",
+  dataset_keys = exprs(STUDYID, USUBJID, PARAMCD, ADT, AVISITN, VISITNUM)
+)
+
+summary(adlb, adsl = adsl)
 ```
 
 ## Remaining ADLB Set-up {#adlb_end}

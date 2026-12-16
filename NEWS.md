@@ -1,5 +1,22 @@
 # admiralneuro (development version)
 
+## Template programs
+
+- Added a "Check the dataset" section to the ADAPET, ADTPET, ADNV and ADLB templates, which stores the dataset name and key variables with `admiral::admiral_df()` and summarizes the dataset with `summary()`. (#147)
+
+## Documentation
+
+- Added a "Checking the dataset against ADSL" section to the ADPET, ADNV and ADLB vignettes, showcasing `summary()` for `admiral_df` datasets. (#147)
+
+## Various
+
+<details>
+<summary>Developer Notes</summary>
+
+- Updated the required versions of {admiral} and {admiraldev} to 1.6.1. (#147)
+
+</details>
+
 # admiralneuro 0.3.1
 - Fixed release typo in the Changelog (NEWS.md).
 

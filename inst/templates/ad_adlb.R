@@ -220,6 +220,20 @@ adlb <- adlb %>%
     check_type = "error"
   )
 
+# Check the dataset ----
+# Store the dataset name and key variables, then summarize the dataset. The
+# summary checks that there is one record per key and reports the content of
+# the dataset, comparing its subjects with ADSL
+adlb <- admiral_df(
+  adlb,
+  dataset_name = "ADLB",
+  dataset_keys = exprs(
+    STUDYID, USUBJID, BASETYPE, PARAMCD, ADT, AVISITN, VISITNUM
+  )
+)
+
+summary(adlb, adsl = adsl)
+
 # Final Steps, Select final variables and Add labels ----
 # This process will be based on your metadata, no example given for this reason
 
